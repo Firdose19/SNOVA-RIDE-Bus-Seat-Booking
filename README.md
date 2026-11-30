@@ -81,3 +81,14 @@ Project Name : SNOVA RIDE
 
 Project Type : Full-Stack Web Application
 
+
+ Project Screenshots:
+
+ 1. Dashboard
+![SNOVA RIDE Dashboard](dashbord.png)
+
+ 2. Bus Seat Booking
+![Bus Seat Booking](seat-booking.png)
+
+ 3. Booking History
+![Booking History](booking-history.png) 
