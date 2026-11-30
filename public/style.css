@@ -1,0 +1,871 @@
+
+/* =========================================
+   SNOVA RIDE - BUS SEAT MANAGEMENT SYSTEM
+   Complete Professional CSS
+========================================= */
+
+/* ---------- GLOBAL ---------- */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'DM Sans', sans-serif;
+    background: #f3f6fc;
+    color: #17243b;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* ---------- SIDEBAR ---------- */
+
+.sidebar {
+    width: 265px;
+    min-width: 265px;
+    background: #101f38;
+    color: white;
+    padding: 32px 20px;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    height: 100vh;
+    z-index: 10;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 65px;
+}
+
+.brand-icon {
+    width: 45px;
+    height: 45px;
+    border-radius: 12px;
+    background: #00b99a;
+    color: #10223a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+.brand h2 {
+    font-size: 21px;
+    letter-spacing: 1px;
+}
+
+.brand h2 span {
+    color: #00c6a5;
+}
+
+.brand small {
+    display: block;
+    color: #9aacc8;
+    font-size: 9px;
+    letter-spacing: 2px;
+    margin-top: 5px;
+}
+
+.nav-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    color: #8fa3c2;
+    margin-bottom: 18px;
+}
+
+.sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sidebar nav a {
+    text-decoration: none;
+    color: #d9e3f4;
+    padding: 15px 17px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.sidebar nav a:hover,
+.sidebar nav a.active {
+    background: #253c5d;
+    color: white;
+    border-left: 3px solid #00c6a5;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    text-align: center;
+}
+
+.support {
+    background: #1d3554;
+    padding: 17px;
+    border-radius: 12px;
+    font-size: 11px;
+    color: white;
+    text-align: left;
+}
+
+.support span {
+    color: #00d6aa;
+}
+
+.sidebar-bottom p {
+    color: #9aacc8;
+    font-size: 10px;
+    margin-top: 22px;
+}
+
+/* ---------- MAIN CONTENT ---------- */
+
+.main-content {
+    margin-left: 265px;
+    width: calc(100% - 265px);
+    padding: 38px 40px;
+}
+
+/* ---------- HEADER ---------- */
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    gap: 20px;
+}
+
+.eyebrow {
+    color: #8496b5;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+}
+
+.topbar h1 {
+    font-size: 27px;
+    font-weight: 800;
+    color: #14233d;
+}
+
+.subtitle {
+    color: #8292af;
+    font-size: 13px;
+    margin-top: 9px;
+}
+
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.avatar {
+    width: 43px;
+    height: 43px;
+    background: #e0eaff;
+    color: #2864df;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: 800;
+}
+
+.profile strong {
+    display: block;
+    font-size: 14px;
+}
+
+.profile small {
+    display: block;
+    color: #899bb7;
+    font-size: 11px;
+    margin-top: 3px;
+}
+
+/* ---------- DASHBOARD CARDS ---------- */
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 17px;
+    margin-bottom: 28px;
+}
+
+.stat-card {
+    background: white;
+    border-radius: 18px;
+    padding: 25px 23px;
+    box-shadow: 0 8px 25px rgba(20, 40, 80, 0.035);
+}
+
+.stat-card span {
+    font-size: 12px;
+    color: #8192b0;
+}
+
+.stat-card h2 {
+    font-size: 29px;
+    margin: 13px 0 8px;
+    color: #152640;
+}
+
+.stat-card small {
+    font-size: 11px;
+    color: #8798b4;
+}
+
+/* ---------- BOOKING LAYOUT ---------- */
+
+.booking-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
+    gap: 22px;
+    align-items: start;
+}
+
+.seat-panel,
+.summary-panel {
+    background: white;
+    border-radius: 20px;
+    padding: 28px;
+    box-shadow: 0 8px 25px rgba(20, 40, 80, 0.035);
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.section-heading h2,
+.summary-panel h2 {
+    font-size: 20px;
+    color: #182944;
+}
+
+.live-status {
+    color: #00a985;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+/* ---------- SEAT LEGEND ---------- */
+
+.legend {
+    display: flex;
+    gap: 22px;
+    margin: 28px 0;
+    flex-wrap: wrap;
+}
+
+.legend span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #7d8eaa;
+    font-size: 12px;
+}
+
+.legend i {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+.legend .available {
+    background: #dff8ed;
+    border: 1px solid #00b987;
+}
+
+.legend .selected {
+    background: #2864df;
+}
+
+.legend .booked {
+    background: #ffe7e9;
+    border: 1px solid #ff5261;
+}
+
+/* ---------- BUS STRUCTURE ---------- */
+
+.bus {
+    width: 100%;
+    max-width: 500px;
+    margin: auto;
+    padding: 35px 22px 25px;
+    background: #f7f9fd;
+    border: 2px solid #dce6f5;
+    border-radius: 65px 65px 30px 30px;
+}
+
+.bus-front {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 8px 25px;
+    margin-bottom: 25px;
+    border-bottom: 2px dashed #d4dfef;
+    color: #637797;
+    font-size: 9px;
+}
+
+/* ---------- SEAT GRID - FIXED ---------- */
+
+.seat-grid {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Two seat pairs: A-B and C-D */
+
+.bus-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 50px;
+    width: 100%;
+    align-items: center;
+}
+
+/* Each pair contains two equal seats */
+
+.seat-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+    width: 100%;
+}
+
+/* ---------- INDIVIDUAL SEATS ---------- */
+
+.seat {
+    width: 100%;
+    min-width: 0;
+    min-height: 65px;
+    padding: 9px 3px;
+    border-radius: 12px;
+    border: 1px solid #00b987;
+    background: #e0f8ee;
+    color: #00876b;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    transition: all 0.2s ease;
+}
+
+.seat strong {
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.seat small {
+    font-size: 9px;
+}
+
+.seat span {
+    font-size: 11px;
+    font-weight: 800;
+}
+
+/* Available seats */
+
+.seat.available {
+    background: #e0f8ee;
+    border-color: #00b987;
+    color: #00876b;
+}
+
+.seat.available:hover {
+    background: #c3f3df;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px rgba(0, 185, 135, 0.15);
+}
+
+/* Selected seats */
+
+.seat.selected {
+    background: #2864df;
+    border-color: #2864df;
+    color: white;
+}
+
+/* Booked seats */
+
+.seat.booked {
+    background: #ffe8ea;
+    border-color: #ff5261;
+    color: #d92343;
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+/* ---------- BUS FOOTER ---------- */
+
+.bus-footer {
+    border-top: 2px dashed #d4dfef;
+    margin-top: 30px;
+    padding-top: 22px;
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #8295b5;
+}
+
+/* ---------- BOOKING SUMMARY ---------- */
+
+.summary-panel {
+    position: sticky;
+    top: 20px;
+}
+
+.summary-description {
+    color: #8596b3;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-top: 17px;
+    margin-bottom: 25px;
+}
+
+.selected-box {
+    background: #eff4fc;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 25px;
+}
+
+.selected-box small {
+    color: #899ab7;
+    font-size: 11px;
+}
+
+.selected-box h1 {
+    color: #2864df;
+    font-size: 32px;
+    margin: 12px 0;
+}
+
+.selected-box span {
+    color: #8294b2;
+    font-size: 12px;
+}
+
+.price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px 0;
+    border-bottom: 1px solid #e3eaf5;
+    font-size: 13px;
+}
+
+.price-row span {
+    color: #53637e;
+}
+
+.price-row strong {
+    color: #192b46;
+}
+
+.price-row.total {
+    border: none;
+    font-weight: 800;
+}
+
+/* ---------- BOOK BUTTON ---------- */
+
+.book-button {
+    width: 100%;
+    border: none;
+    padding: 16px;
+    border-radius: 11px;
+    background: #2864df;
+    color: white;
+    font-size: 14px;
+    font-weight: 800;
+    transition: 0.3s;
+}
+
+.book-button:hover:not(:disabled) {
+    background: #174fca;
+    transform: translateY(-2px);
+}
+
+.book-button:disabled {
+    background: #aebacc;
+    cursor: not-allowed;
+}
+
+.secure-note {
+    text-align: center;
+    color: #8798b4;
+    font-size: 10px;
+    margin-top: 22px;
+}
+
+/* ---------- FOOTER ---------- */
+
+footer {
+    text-align: center;
+    color: #8495b2;
+    font-size: 11px;
+    margin-top: 35px;
+    padding: 10px;
+}
+
+/* =========================================
+   UPI PAYMENT POPUP
+========================================= */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 24, 48, 0.72);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+    z-index: 1000;
+}
+
+.modal,
+.payment-modal {
+    width: 100%;
+    max-width: 440px;
+    background: white;
+    border-radius: 20px;
+    padding: 28px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.modal h2,
+.payment-modal h2 {
+    font-size: 23px;
+    color: #172944;
+    margin-bottom: 20px;
+}
+
+.modal input,
+.payment-modal input {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #d4dfef;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+    margin: 12px 0;
+}
+
+.modal input:focus,
+.payment-modal input:focus {
+    border-color: #2864df;
+}
+
+.payment-amount {
+    background: #edf3ff;
+    border-radius: 13px;
+    padding: 22px;
+    text-align: center;
+    margin: 20px 0;
+}
+
+.payment-amount h1 {
+    color: #2864df;
+    font-size: 34px;
+    margin-top: 10px;
+}
+
+.payment-note {
+    background: #fff5e5;
+    color: #a66a00;
+    border-radius: 10px;
+    padding: 13px;
+    font-size: 11px;
+    margin: 12px 0 18px;
+}
+
+.pay-button {
+    width: 100%;
+    padding: 15px;
+    background: #2864df;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 14px;
+}
+
+.pay-button:hover {
+    background: #174fca;
+}
+
+/* ---------- PAYMENT SUCCESS ---------- */
+
+.success-modal {
+    width: 100%;
+    max-width: 440px;
+    background: white;
+    padding: 30px;
+    border-radius: 20px;
+    text-align: center;
+}
+
+.success-icon {
+    color: #00a66b;
+    font-size: 48px;
+    margin-bottom: 12px;
+}
+
+.success-modal h2 {
+    color: #182944;
+    margin-bottom: 8px;
+}
+
+.ticket-details {
+    text-align: left;
+    border: 1px dashed #cbd8ed;
+    border-radius: 12px;
+    padding: 15px;
+    margin: 22px 0;
+}
+
+.ticket-details div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #edf0f5;
+    font-size: 12px;
+}
+
+.ticket-details div:last-child {
+    border-bottom: none;
+}
+
+.ticket-details span {
+    color: #8192af;
+}
+
+.ticket-details strong {
+    color: #172944;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.payment-success {
+    color: #00a66b;
+    font-weight: 800;
+    margin: 20px 0;
+}
+
+.ticket-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.print-button,
+.done-button {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    font-weight: 800;
+}
+
+.print-button {
+    background: #2864df;
+    color: white;
+}
+
+.done-button {
+    background: #eaf0fa;
+    color: #263b5b;
+}
+
+/* ---------- RESPONSIVE DESIGN ---------- */
+
+@media (max-width: 1100px) {
+
+    .main-content {
+        padding: 30px 22px;
+    }
+
+    .booking-layout {
+        grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.9fr);
+    }
+
+    .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bus-row {
+        gap: 25px;
+    }
+}
+
+@media (max-width: 800px) {
+
+    .sidebar {
+        width: 200px;
+        min-width: 200px;
+    }
+
+    .main-content {
+        margin-left: 200px;
+        width: calc(100% - 200px);
+    }
+
+    .booking-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .summary-panel {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+
+    .sidebar {
+        width: 75px;
+        min-width: 75px;
+        padding: 20px 8px;
+    }
+
+    .brand {
+        justify-content: center;
+    }
+
+    .brand h2,
+    .brand small,
+    .nav-label,
+    .sidebar nav a:not(.active),
+    .sidebar-bottom p,
+    .support {
+        display: none;
+    }
+
+    .sidebar nav a {
+        font-size: 0;
+        text-align: center;
+        padding: 15px 5px;
+    }
+
+    .main-content {
+        margin-left: 75px;
+        width: calc(100% - 75px);
+        padding: 20px 12px;
+    }
+
+    .topbar {
+        align-items: flex-start;
+    }
+
+    .topbar h1 {
+        font-size: 20px;
+    }
+
+    .profile {
+        display: none;
+    }
+
+    .stats {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .stat-card {
+        padding: 16px 12px;
+    }
+
+    .seat-panel,
+    .summary-panel {
+        padding: 17px 12px;
+    }
+
+    .bus {
+        padding: 28px 12px 20px;
+        border-radius: 40px 40px 20px 20px;
+    }
+
+    .bus-row {
+        gap: 18px;
+    }
+
+    .seat-pair {
+        gap: 5px;
+    }
+
+    .seat {
+        min-height: 55px;
+        padding: 6px 2px;
+    }
+
+    .seat strong {
+        font-size: 10px;
+    }
+
+    .seat small {
+        font-size: 8px;
+    }
+
+    .seat span {
+        font-size: 9px;
+    }
+
+    .legend {
+        gap: 10px;
+    }
+}
+
+/* ---------- PRINT TICKET ---------- */
+
+@media print {
+
+    body * {
+        visibility: hidden;
+    }
+
+    .success-modal,
+    .success-modal * {
+        visibility: visible;
+    }
+
+    .success-modal {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        max-width: none;
+        box-shadow: none;
+    }
+
+    .ticket-buttons {
+        display: none;
+    }
+}

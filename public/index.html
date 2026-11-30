@@ -1,0 +1,812 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNOVA RIDE | Bus Seat Management</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* MODALS */
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: rgba(8,20,42,.72);
+            justify-content: center;
+            align-items: center;
+            padding: 18px;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .payment-card,
+        .ticket-card {
+            background: white;
+            width: 100%;
+            max-width: 440px;
+            border-radius: 18px;
+            padding: 28px;
+            box-shadow: 0 20px 60px rgba(0,0,0,.2);
+            color: #17243d;
+        }
+
+        .modal-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-heading h2 {
+            margin: 0;
+        }
+
+        .modal-close {
+            border: none;
+            background: #edf1f8;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        /* PAYMENT MODAL */
+
+        .payment-amount {
+            background: #edf3ff;
+            border-radius: 12px;
+            padding: 18px;
+            margin: 15px 0 22px;
+            text-align: center;
+        }
+
+        .payment-amount small {
+            display: block;
+            color: #71819c;
+        }
+
+        .payment-amount h1 {
+            color: #2864df;
+            margin: 8px 0 0;
+            font-size: 34px;
+        }
+
+        .upi-field {
+            margin-bottom: 18px;
+        }
+
+        .upi-field label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .upi-field input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 13px;
+            border: 1px solid #d6dfed;
+            border-radius: 9px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        .upi-field input:focus {
+            border-color: #2864df;
+        }
+
+        .demo-note {
+            background: #fff7e7;
+            color: #8a5b00;
+            padding: 11px;
+            border-radius: 8px;
+            font-size: 12px;
+            margin-bottom: 18px;
+        }
+
+        .modal-pay-button,
+        .print-button {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 9px;
+            background: #2864df;
+            color: white;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .modal-pay-button:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        /* TICKET MODAL */
+
+        .ticket-success {
+            text-align: center;
+            color: #15945b;
+            font-size: 42px;
+            margin-bottom: 8px;
+        }
+
+        .ticket-card h2 {
+            text-align: center;
+            margin: 0 0 5px;
+        }
+
+        .ticket-subtitle {
+            text-align: center;
+            color: #8290a8;
+            margin-bottom: 22px;
+        }
+
+        .ticket-details {
+            border: 1px dashed #c7d2e5;
+            border-radius: 12px;
+            padding: 15px;
+            margin: 18px 0;
+        }
+
+        .ticket-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 1px solid #edf0f5;
+            font-size: 14px;
+        }
+
+        .ticket-row:last-child {
+            border-bottom: none;
+        }
+
+        .ticket-row span {
+            color: #7c8ba5;
+        }
+
+        .ticket-row strong {
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        .ticket-status {
+            text-align: center;
+            color: #15945b;
+            font-weight: 700;
+            margin: 14px 0;
+        }
+
+        .ticket-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .ticket-actions button {
+            flex: 1;
+        }
+
+        .close-ticket-button {
+            background: #e9eef7;
+            color: #253650;
+            border: none;
+            border-radius: 9px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* BOOKING HISTORY */
+
+        .history-panel {
+            background: white;
+            padding: 25px;
+            margin: 25px 0;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,.05);
+            min-width: 0;
+        }
+
+        .history-panel .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        #refreshHistoryButton {
+            background: #2864df;
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        /* RESPONSIVE TABLE */
+
+        .history-table-container {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+        }
+
+        .history-table {
+            width: 100%;
+            min-width: 900px;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+
+        .history-table th,
+        .history-table td {
+            padding: 11px 7px;
+            text-align: left;
+            border-bottom: 1px solid #edf0f5;
+            font-size: 11px;
+            overflow-wrap: anywhere;
+            vertical-align: middle;
+        }
+
+        .history-table th {
+            background: #f3f6fc;
+            color: #53627a;
+            font-weight: 700;
+        }
+
+        .history-table td {
+            color: #263650;
+        }
+
+        .history-table th:nth-child(1),
+        .history-table td:nth-child(1) {
+            width: 8%;
+        }
+
+        .history-table th:nth-child(2),
+        .history-table td:nth-child(2) {
+            width: 11%;
+        }
+
+        .history-table th:nth-child(3),
+        .history-table td:nth-child(3) {
+            width: 6%;
+        }
+
+        .history-table th:nth-child(4),
+        .history-table td:nth-child(4) {
+            width: 8%;
+        }
+
+        .history-table th:nth-child(5),
+        .history-table td:nth-child(5) {
+            width: 8%;
+        }
+
+        .history-table th:nth-child(6),
+        .history-table td:nth-child(6) {
+            width: 12%;
+        }
+
+        .history-table th:nth-child(7),
+        .history-table td:nth-child(7) {
+            width: 17%;
+        }
+
+        .history-table th:nth-child(8),
+        .history-table td:nth-child(8) {
+            width: 12%;
+        }
+
+        .history-table th:nth-child(9),
+        .history-table td:nth-child(9) {
+            width: 18%;
+        }
+
+        /* STATUS BADGES */
+
+        .history-status {
+            display: inline-block;
+            padding: 5px 8px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+        }
+
+        .history-status.confirmed {
+            background: #e2f8ec;
+            color: #12834b;
+        }
+
+        .history-status.pending {
+            background: #fff2d8;
+            color: #a66b00;
+        }
+
+        .history-status.cancelled {
+            background: #ffe5e5;
+            color: #c62828;
+        }
+
+        /* ACTION BUTTONS */
+
+        .history-action-button {
+            border: none;
+            border-radius: 7px;
+            padding: 7px 8px;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 2px;
+            white-space: normal;
+        }
+
+        .view-ticket-button {
+            background: #e5efff;
+            color: #2057bd;
+        }
+
+        .cancel-booking-button {
+            background: #ffe8e8;
+            color: #c62828;
+        }
+
+        .cancel-booking-button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        /* TABLE AND SCREEN ADJUSTMENTS */
+
+        @media (min-width: 1200px) {
+            .history-table {
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 1199px) {
+            .history-table {
+                min-width: 900px;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .history-panel {
+                padding: 15px;
+            }
+
+            .history-panel .section-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        /* PRINT TICKET */
+
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+
+            #ticketModal,
+            #ticketModal * {
+                visibility: visible !important;
+            }
+
+            #ticketModal {
+                display: flex !important;
+                position: absolute;
+                inset: 0;
+                background: white;
+                padding: 0;
+            }
+
+            .ticket-card {
+                box-shadow: none;
+                max-width: 100%;
+            }
+
+            .ticket-actions {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">S</div>
+
+            <div>
+                <h2>SNOVA<span>RIDE</span></h2>
+                <small>BUS MANAGEMENT</small>
+            </div>
+        </div>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <nav>
+            <a class="active" href="#dashboard">▦ Dashboard</a>
+            <a href="#booking-section">▣ Seat Booking</a>
+            <a href="#summary-section">▤ Booking Summary</a>
+            <a href="#history-section">▤ Booking History</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="support">
+                <span>●</span> System Online
+            </div>
+
+            <p>SNOVA RIDE v1.0</p>
+        </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+
+    <main class="main-content">
+
+        <header class="topbar">
+
+            <div>
+                <p class="eyebrow">BUS MANAGEMENT / OVERVIEW</p>
+                <h1>Bus Seat Management</h1>
+                <p class="subtitle">
+                    Manage your passenger seating and bookings.
+                </p>
+            </div>
+
+            <div class="profile">
+                <div class="avatar">SR</div>
+
+                <div>
+                    <strong>Administrator</strong>
+                    <small>Management Panel</small>
+                </div>
+            </div>
+
+        </header>
+
+        <!-- DASHBOARD -->
+
+        <section id="dashboard" class="stats">
+
+            <div class="stat-card">
+                <span>Total Seats</span>
+                <h2 id="totalSeats">0</h2>
+                <small>Registered seats</small>
+            </div>
+
+            <div class="stat-card">
+                <span>Available Seats</span>
+                <h2 id="availableSeats">0</h2>
+                <small>Ready for booking</small>
+            </div>
+
+            <div class="stat-card">
+                <span>Booked Seats</span>
+                <h2 id="bookedSeats">0</h2>
+                <small>Booked seats</small>
+            </div>
+
+            <div class="stat-card">
+                <span>Selected Seats</span>
+                <h2 id="selectedSeats">0</h2>
+                <small>Your current selection</small>
+            </div>
+
+        </section>
+
+        <!-- SEAT BOOKING -->
+
+        <section id="booking-section" class="booking-layout">
+
+            <div class="seat-panel">
+
+                <div class="section-heading">
+
+                    <div>
+                        <p class="eyebrow">SEATING PLAN</p>
+                        <h2>Choose Your Seat</h2>
+                    </div>
+
+                    <span class="live-status">● LIVE STATUS</span>
+
+                </div>
+
+                <div class="legend">
+                    <span><i class="available"></i> Available</span>
+                    <span><i class="selected"></i> Selected</span>
+                    <span><i class="booked"></i> Booked</span>
+                </div>
+
+                <div class="bus">
+
+                    <div class="bus-front">
+                        <span>FRONT OF BUS</span>
+                        <span>STEERING ◉</span>
+                    </div>
+
+                    <div class="seat-grid" id="seatGrid">
+                        <p>Loading seats...</p>
+                    </div>
+
+                    <div class="bus-footer">
+                        REAR OF BUS
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- BOOKING SUMMARY -->
+
+            <aside id="summary-section" class="summary-panel">
+
+                <p class="eyebrow">YOUR SELECTION</p>
+                <h2>Booking Summary</h2>
+
+                <p class="summary-description">
+                    Review your selected seat before confirming.
+                </p>
+
+                <div class="selected-box">
+                    <small>Selected Seat</small>
+                    <h1 id="selectedSeatName">None</h1>
+                    <span id="selectedSeatType">
+                        Choose a seat to continue
+                    </span>
+                </div>
+
+                <div class="price-row">
+                    <span>Seat Price</span>
+                    <strong id="seatPrice">₹0.00</strong>
+                </div>
+
+                <div class="price-row total">
+                    <span>Total Amount</span>
+                    <strong id="totalPrice">₹0.00</strong>
+                </div>
+
+                <button id="bookButton" class="book-button" disabled>
+                    Continue to Booking →
+                </button>
+
+                <p class="secure-note">
+                    🔒 Secure booking management
+                </p>
+
+            </aside>
+
+        </section>
+
+        <!-- BOOKING HISTORY -->
+
+        <section id="history-section" class="history-panel">
+
+            <div class="section-heading">
+
+                <div>
+                    <p class="eyebrow">PASSENGER RECORDS</p>
+                    <h2>Booking History</h2>
+
+                    <p class="subtitle">
+                        View your previous bookings and payment details.
+                    </p>
+                </div>
+
+                <button type="button" id="refreshHistoryButton">
+                    Refresh History
+                </button>
+
+            </div>
+
+            <p id="historyMessage">
+                Loading booking history...
+            </p>
+
+            <div class="history-table-container">
+
+                <table class="history-table">
+
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Passenger</th>
+                            <th>Seat</th>
+                            <th>Amount</th>
+                            <th>Payment</th>
+                            <th>Booking Status</th>
+                            <th>Transaction ID</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="bookingHistoryBody">
+
+                        <tr>
+                            <td colspan="9">Loading...</td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        <footer>
+            © 2026 SNOVA RIDE | Bus Seat Management System
+        </footer>
+
+    </main>
+
+</div>
+
+
+<!-- UPI PAYMENT MODAL -->
+
+<div class="modal-overlay" id="paymentModal">
+
+    <div class="payment-card">
+
+        <div class="modal-heading">
+            <h2>UPI Payment</h2>
+
+            <button
+                class="modal-close"
+                id="closePaymentModal"
+                type="button">
+                ×
+            </button>
+        </div>
+
+        <p>Complete your demo payment to confirm your booking.</p>
+
+        <div class="payment-amount">
+            <small>Amount to Pay</small>
+            <h1 id="paymentAmount">₹0.00</h1>
+        </div>
+
+        <div class="upi-field">
+
+            <label for="upiId">Enter UPI ID</label>
+
+            <input
+                type="text"
+                id="upiId"
+                placeholder="example@okaxis"
+                autocomplete="off">
+
+        </div>
+
+        <div class="demo-note">
+            Demo payment only. No real money will be transferred.
+        </div>
+
+        <button
+            id="payNowButton"
+            class="modal-pay-button"
+            type="button">
+            Pay Now →
+        </button>
+
+        <p id="paymentMessage" role="status" aria-live="polite"></p>
+
+    </div>
+
+</div>
+
+
+<!-- BOOKING TICKET MODAL -->
+
+<div class="modal-overlay" id="ticketModal">
+
+    <div class="ticket-card">
+
+        <div class="ticket-success">✓</div>
+
+        <h2>Booking Confirmed!</h2>
+
+        <p class="ticket-subtitle">
+            Your SNOVA RIDE ticket is ready.
+        </p>
+
+        <div class="ticket-details">
+
+            <div class="ticket-row">
+                <span>Booking ID</span>
+                <strong id="ticketBookingId">-</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>Passenger</span>
+                <strong id="ticketPassenger">-</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>Seat Number</span>
+                <strong id="ticketSeat">-</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>Seat Type</span>
+                <strong id="ticketSeatType">-</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>Amount</span>
+                <strong id="ticketAmount">-</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>Payment Method</span>
+                <strong>UPI</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>Transaction ID</span>
+                <strong id="ticketTransactionId">-</strong>
+            </div>
+
+            <div class="ticket-row">
+                <span>UPI ID</span>
+                <strong id="ticketUpiId">-</strong>
+            </div>
+
+        </div>
+
+        <p class="ticket-status">
+            ✓ PAYMENT SUCCESSFUL
+        </p>
+
+        <div class="ticket-actions">
+
+            <button
+                class="print-button"
+                id="printTicketButton"
+                type="button">
+                Print Ticket
+            </button>
+
+            <button
+                class="close-ticket-button"
+                id="closeTicketButton"
+                type="button">
+                Done
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script src="script.js"></script>
+
+</body>
+</html>
