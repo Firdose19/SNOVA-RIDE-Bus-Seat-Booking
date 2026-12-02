@@ -958,6 +958,7 @@ app.post(
 // MY BOOKINGS
 // --------------------------------------------
 
+
 app.get("/api/my-bookings", authenticate, async (req, res) => {
     try {
         const [holds] = await pool.query(
@@ -969,7 +970,8 @@ app.get("/api/my-bookings", authenticate, async (req, res) => {
              LEFT JOIN seat_hold_items hi ON hi.hold_id = h.hold_id
              LEFT JOIN seats s ON s.seat_id = hi.seat_id
              WHERE h.user_id = ?
-             GROUP BY h.hold_id
+             GROUP BY h.hold_id, h.event_id, e.event_name,
+                      h.hold_status, h.expires_at
              ORDER BY h.hold_id DESC`,
             [req.user.user_id]
         );
