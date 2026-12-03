@@ -1072,6 +1072,7 @@ app.post(
 // --------------------------------------------
 
 
+
 app.get("/api/my-bookings", authenticate, async (req, res) => {
     try {
         const [holds] = await pool.query(
@@ -1089,31 +1090,80 @@ app.get("/api/my-bookings", authenticate, async (req, res) => {
             [req.user.user_id]
         );
 
+        // Fetch bookings without the payment subquery.
         const [bookings] = await pool.query(
             `SELECT b.booking_id, b.group_id, b.booking_status,
-                    b.booking_time, s.seat_number, s.price,
-                    p.payment_status, p.payment_method,
-                    p.transaction_ref, p.upi_id
+                    b.booking_time, s.seat_number, s.price
              FROM bookings b
              JOIN seats s ON s.seat_id = b.seat_id
-             LEFT JOIN payments p
-               ON p.payment_id = (
-                    SELECT MAX(p2.payment_id)
-                    FROM payments p2
-                    WHERE p2.booking_id = b.booking_id
-                       OR (b.group_id IS NOT NULL AND p2.group_id = b.group_id)
-               )
              WHERE b.user_id = ?
              ORDER BY b.booking_id DESC`,
             [req.user.user_id]
         );
 
+        // Fetch related payments separately.
+        if (bookings.length > 0) {
+            const bookingIds = bookings.map(b => b.booking_id);
+            const groupIds = [
+                ...new Set(
+                    bookings
+                        .map(b => b.group_id)
+                        .filter(id => id !== null)
+                )
+            ];
+
+            let payments = [];
+
+            if (groupIds.length > 0) {
+                const [rows] = await pool.query(
+                    `SELECT payment_id, booking_id, group_id,
+                            payment_status, payment_method,
+                            transaction_ref, upi_id
+                     FROM payments
+                     WHERE booking_id IN (?)
+                        OR group_id IN (?)
+                     ORDER BY payment_id DESC`,
+                    [bookingIds, groupIds]
+                );
+                payments = rows;
+            } else {
+                const [rows] = await pool.query(
+                    `SELECT payment_id, booking_id, group_id,
+                            payment_status, payment_method,
+                            transaction_ref, upi_id
+                     FROM payments
+                     WHERE booking_id IN (?)
+                     ORDER BY payment_id DESC`,
+                    [bookingIds]
+                );
+                payments = rows;
+            }
+
+            // Attach the latest matching payment to each booking.
+            for (const booking of bookings) {
+                const payment = payments.find(p =>
+                    Number(p.booking_id) === Number(booking.booking_id) ||
+                    (
+                        booking.group_id !== null &&
+                        Number(p.group_id) === Number(booking.group_id)
+                    )
+                );
+
+                booking.payment_status = payment?.payment_status || null;
+                booking.payment_method = payment?.payment_method || null;
+                booking.transaction_ref = payment?.transaction_ref || null;
+                booking.upi_id = payment?.upi_id || null;
+            }
+        }
+
         res.json({ holds, bookings });
+
     } catch (error) {
-    console.error("My bookings error:", error.message);
-    res.status(500).json({ message: error.message });
+        console.error("My bookings error:", error.message);
+        res.status(500).json({ message: error.message });
     }
 });
+
 
 
 // --------------------------------------------
