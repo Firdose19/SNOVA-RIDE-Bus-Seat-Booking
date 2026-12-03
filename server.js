@@ -37,13 +37,17 @@ function authenticate(req, res, next) {
         : null;
 
     if (!token) {
-        return res.status(401).json({ message: "Please log in" });
+        return res.status(401).json({
+            message: "Please log in"
+        });
     }
 
     try {
         req.user = jwt.verify(token, JWT_SECRET);
         next();
-    } catch {
+    } catch (error) {
+        console.error("AUTH ERROR:", error.message);
+
         return res.status(401).json({
             message: "Session expired. Please log in again."
         });
@@ -640,6 +644,195 @@ app.post(
 );
 
 // --------------------------------------------
+// CANCEL HOLD - RELEASE TEMPORARY SEATS
+// --------------------------------------------
+
+app.post(
+    "/api/holds/:holdId/cancel",
+    authenticate,
+    async (req, res) => {
+        const holdId = Number(req.params.holdId);
+        let connection;
+
+        if (!Number.isInteger(holdId) || holdId <= 0) {
+            return res.status(400).json({
+                message: "Invalid hold ID"
+            });
+        }
+
+        try {
+            connection = await pool.getConnection();
+            await connection.beginTransaction();
+
+            // Find the hold belonging to this user
+            const [initialHold] = await connection.query(
+                `SELECT event_id
+                 FROM seat_holds
+                 WHERE hold_id = ? AND user_id = ?`,
+                [holdId, req.user.user_id]
+            );
+
+            if (!initialHold.length) {
+                await connection.rollback();
+                return res.status(404).json({
+                    message: "Hold not found"
+                });
+            }
+
+            const eventId = initialHold[0].event_id;
+
+            // Lock event first to protect inventory
+            await connection.query(
+                `SELECT event_id
+                 FROM events
+                 WHERE event_id = ?
+                 FOR UPDATE`,
+                [eventId]
+            );
+
+            const [holds] = await connection.query(
+                `SELECT *
+                 FROM seat_holds
+                 WHERE hold_id = ? AND user_id = ?
+                 FOR UPDATE`,
+                [holdId, req.user.user_id]
+            );
+
+            if (!holds.length) {
+                await connection.rollback();
+                return res.status(404).json({
+                    message: "Hold not found"
+                });
+            }
+
+            // Already cancelled: return success without releasing twice
+            if (holds[0].hold_status === "CANCELLED") {
+                await connection.commit();
+                return res.json({
+                    message: "Hold already cancelled",
+                    hold_id: holdId,
+                    seats_released: 0
+                });
+            }
+
+            if (holds[0].hold_status !== "ACTIVE") {
+                await connection.rollback();
+                return res.status(409).json({
+                    message: "This hold is no longer active"
+                });
+            }
+
+            // Expire any holds whose two-minute timer has ended
+            await expireHolds(connection, eventId);
+
+            const [currentHold] = await connection.query(
+                `SELECT hold_status
+                 FROM seat_holds
+                 WHERE hold_id = ?
+                 FOR UPDATE`,
+                [holdId]
+            );
+
+            if (
+                !currentHold.length ||
+                currentHold[0].hold_status !== "ACTIVE"
+            ) {
+                await connection.commit();
+                return res.status(409).json({
+                    message: "This hold has expired. Seats have been released."
+                });
+            }
+
+            // Get seats belonging to this hold
+            const [items] = await connection.query(
+                `SELECT seat_id
+                 FROM seat_hold_items
+                 WHERE hold_id = ?
+                 FOR UPDATE`,
+                [holdId]
+            );
+
+            let released = 0;
+
+            for (const item of items) {
+                const [update] = await connection.query(
+                    `UPDATE event_seats
+                     SET seat_status = 'AVAILABLE'
+                     WHERE event_id = ?
+                       AND seat_id = ?
+                       AND seat_status = 'HELD'`,
+                    [eventId, item.seat_id]
+                );
+
+                if (update.affectedRows !== 1) {
+                    throw new Error(
+                        "Seat inventory mismatch. Please reconcile inventory."
+                    );
+                }
+
+                await connection.query(
+                    `UPDATE seats
+                     SET status = 'AVAILABLE'
+                     WHERE seat_id = ?`,
+                    [item.seat_id]
+                );
+
+                released++;
+            }
+
+            // Mark hold as cancelled
+            const [cancelResult] = await connection.query(
+                `UPDATE seat_holds
+                 SET hold_status = 'CANCELLED'
+                 WHERE hold_id = ?
+                   AND user_id = ?
+                   AND hold_status = 'ACTIVE'`,
+                [holdId, req.user.user_id]
+            );
+
+            if (cancelResult.affectedRows !== 1) {
+                throw new Error("Unable to cancel this hold");
+            }
+
+            // Restore available seat count
+            if (released > 0) {
+                await connection.query(
+                    `UPDATE events
+                     SET available_seats =
+                         LEAST(capacity, available_seats + ?)
+                     WHERE event_id = ?`,
+                    [released, eventId]
+                );
+            }
+
+            await connection.commit();
+
+            return res.json({
+                message: "Hold cancelled successfully",
+                hold_id: holdId,
+                seats_released: released
+            });
+
+        } catch (error) {
+            if (connection) {
+                await connection.rollback();
+            }
+
+            console.error("Cancel hold error:", error.message);
+
+            return res.status(500).json({
+                message: "Failed to cancel hold",
+                detail: error.message
+            });
+
+        } finally {
+            if (connection) {
+                connection.release();
+            }
+        }
+    }
+);
+// --------------------------------------------
 // CONFIRM HOLD - G3 IDEMPOTENCY
 // --------------------------------------------
 
@@ -660,6 +853,14 @@ app.post(
         ) {
             return res.status(400).json({
                 message: "A valid hold ID and Idempotency-Key are required"
+            });
+        }
+
+        const upiId = String(req.body.upi_id || "").trim();
+        const upiPattern = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+        if (!upiPattern.test(upiId)) {
+            return res.status(400).json({
+                message: "Enter a valid UPI ID for the demo payment"
             });
         }
 
@@ -804,6 +1005,17 @@ app.post(
                 );
             }
 
+            // Demo payment record only; no real UPI transfer is initiated.
+            const transactionRef = `SNOVA-DEMO-${holdId}-${Date.now()}`;
+
+            await connection.query(
+                `INSERT INTO payments
+                 (booking_id, group_id, amount, payment_method,
+                  payment_status, transaction_ref, upi_id)
+                 VALUES (?, ?, ?, 'UPI', 'SUCCESS', ?, ?)`,
+                [bookingIds[0], groupId, total, transactionRef, upiId]
+            );
+
             await connection.query(
                 `UPDATE seat_holds
                  SET hold_status = 'CONFIRMED'
@@ -816,7 +1028,11 @@ app.post(
                 group_id: groupId,
                 booking_ids: bookingIds,
                 seat_numbers: items.map(item => item.seat_number),
-                total_amount: total
+                total_amount: total,
+                payment_status: "SUCCESS",
+                payment_method: "UPI",
+                upi_id: upiId,
+                transaction_ref: transactionRef
             };
 
             await connection.query(
@@ -852,109 +1068,6 @@ app.post(
 );
 
 // --------------------------------------------
-// CANCEL OWN HOLD
-// --------------------------------------------
-
-app.post(
-    "/api/holds/:holdId/cancel",
-    authenticate,
-    async (req, res) => {
-        const holdId = Number(req.params.holdId);
-        let connection;
-
-        if (!Number.isInteger(holdId) || holdId <= 0) {
-            return res.status(400).json({ message: "Invalid hold ID" });
-        }
-
-        try {
-            connection = await pool.getConnection();
-            await connection.beginTransaction();
-
-            const [initial] = await connection.query(
-                `SELECT event_id FROM seat_holds
-                 WHERE hold_id = ? AND user_id = ?`,
-                [holdId, req.user.user_id]
-            );
-
-            if (!initial.length) {
-                await connection.rollback();
-                return res.status(404).json({ message: "Hold not found" });
-            }
-
-            const eventId = initial[0].event_id;
-
-            await connection.query(
-                "SELECT event_id FROM events WHERE event_id = ? FOR UPDATE",
-                [eventId]
-            );
-
-            await expireHolds(connection, eventId);
-
-            const [holds] = await connection.query(
-                `SELECT * FROM seat_holds
-                 WHERE hold_id = ? AND user_id = ?
-                 FOR UPDATE`,
-                [holdId, req.user.user_id]
-            );
-
-            if (!holds.length || holds[0].hold_status !== "ACTIVE") {
-                await connection.rollback();
-                return res.status(409).json({
-                    message: "This hold is no longer active"
-                });
-            }
-
-            const [items] = await connection.query(
-                `SELECT seat_id FROM seat_hold_items
-                 WHERE hold_id = ? FOR UPDATE`,
-                [holdId]
-            );
-
-            let released = 0;
-
-            for (const item of items) {
-                const [update] = await connection.query(
-                    `UPDATE event_seats
-                     SET seat_status = 'AVAILABLE'
-                     WHERE event_id = ?
-                       AND seat_id = ?
-                       AND seat_status = 'HELD'`,
-                    [eventId, item.seat_id]
-                );
-
-                released += update.affectedRows;
-            }
-
-            await connection.query(
-                `UPDATE events
-                 SET available_seats = LEAST(capacity, available_seats + ?)
-                 WHERE event_id = ?`,
-                [released, eventId]
-            );
-
-            await connection.query(
-                `UPDATE seat_holds
-                 SET hold_status = 'CANCELLED'
-                 WHERE hold_id = ?`,
-                [holdId]
-            );
-
-            await connection.commit();
-
-            res.json({
-                message: "Hold cancelled",
-                seats_released: released
-            });
-        } catch (error) {
-            if (connection) await connection.rollback();
-            res.status(500).json({ message: error.message });
-        } finally {
-            if (connection) connection.release();
-        }
-    }
-);
-
-// --------------------------------------------
 // MY BOOKINGS
 // --------------------------------------------
 
@@ -978,9 +1091,18 @@ app.get("/api/my-bookings", authenticate, async (req, res) => {
 
         const [bookings] = await pool.query(
             `SELECT b.booking_id, b.group_id, b.booking_status,
-                    b.booking_time, s.seat_number, s.price
+                    b.booking_time, s.seat_number, s.price,
+                    p.payment_status, p.payment_method,
+                    p.transaction_ref, p.upi_id
              FROM bookings b
              JOIN seats s ON s.seat_id = b.seat_id
+             LEFT JOIN payments p
+               ON p.payment_id = (
+                    SELECT MAX(p2.payment_id)
+                    FROM payments p2
+                    WHERE p2.booking_id = b.booking_id
+                       OR (b.group_id IS NOT NULL AND p2.group_id = b.group_id)
+               )
              WHERE b.user_id = ?
              ORDER BY b.booking_id DESC`,
             [req.user.user_id]
@@ -988,10 +1110,12 @@ app.get("/api/my-bookings", authenticate, async (req, res) => {
 
         res.json({ holds, bookings });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+    console.error("My bookings error:", error.message);
+    res.status(500).json({ message: error.message });
     }
 });
 
+
 // --------------------------------------------
 // CANCEL OWN BOOKING - G4
 // --------------------------------------------
@@ -1126,144 +1250,6 @@ app.post(
     }
 );
 
-// --------------------------------------------
-// CANCEL OWN BOOKING - G4
-// --------------------------------------------
-
-app.post(
-    "/api/bookings/:bookingId/cancel",
-    authenticate,
-    async (req, res) => {
-        const bookingId = Number(req.params.bookingId);
-        let connection;
-
-        if (!Number.isInteger(bookingId) || bookingId <= 0) {
-            return res.status(400).json({ message: "Invalid booking ID" });
-        }
-
-        try {
-            connection = await pool.getConnection();
-            await connection.beginTransaction();
-
-            const [initial] = await connection.query(
-                `SELECT b.booking_id, es.event_id
-                 FROM bookings b
-                 LEFT JOIN event_seats es ON es.seat_id = b.seat_id
-                 WHERE b.booking_id = ? AND b.user_id = ?`,
-                [bookingId, req.user.user_id]
-            );
-
-            if (!initial.length) {
-                await connection.rollback();
-                return res.status(404).json({ message: "Booking not found" });
-            }
-
-            const eventId = initial[0].event_id;
-
-            if (eventId) {
-                await connection.query(
-                    `SELECT event_id FROM events
-                     WHERE event_id = ? FOR UPDATE`,
-                    [eventId]
-                );
-            }
-
-            const [rows] = await connection.query(
-                `SELECT * FROM bookings
-                 WHERE booking_id = ? AND user_id = ?
-                 FOR UPDATE`,
-                [bookingId, req.user.user_id]
-            );
-
-            if (!rows.length) {
-                await connection.rollback();
-                return res.status(404).json({ message: "Booking not found" });
-            }
-
-            const booking = rows[0];
-
-            if (
-                !["CONFIRMED", "ACTIVE"].includes(
-                    String(booking.booking_status).toUpperCase()
-                )
-            ) {
-                await connection.rollback();
-                return res.status(409).json({
-                    message: "This booking is already cancelled or inactive"
-                });
-            }
-
-            if (eventId) {
-                const [seatUpdate] = await connection.query(
-                    `UPDATE event_seats
-                     SET seat_status = 'AVAILABLE'
-                     WHERE event_id = ?
-                       AND seat_id = ?
-                       AND seat_status = 'BOOKED'`,
-                    [eventId, booking.seat_id]
-                );
-
-                if (seatUpdate.affectedRows === 1) {
-                    await connection.query(
-                        `UPDATE events
-                         SET available_seats = LEAST(capacity, available_seats + 1)
-                         WHERE event_id = ?`,
-                        [eventId]
-                    );
-                } else {
-                    await connection.rollback();
-                    return res.status(409).json({
-                        message: "Seat inventory is not in BOOKED status; cancellation was not completed"
-                    });
-                }
-            }
-
-            await connection.query(
-                `UPDATE seats SET status = 'AVAILABLE'
-                 WHERE seat_id = ?`,
-                [booking.seat_id]
-            );
-
-            await connection.query(
-                `UPDATE bookings SET booking_status = 'CANCELLED'
-                 WHERE booking_id = ?`,
-                [bookingId]
-            );
-
-            if (booking.group_id) {
-                const [remaining] = await connection.query(
-                    `SELECT COUNT(*) AS total
-                     FROM bookings
-                     WHERE group_id = ?
-                       AND booking_status IN ('CONFIRMED', 'ACTIVE')`,
-                    [booking.group_id]
-                );
-
-                if (Number(remaining[0].total) === 0) {
-                    await connection.query(
-                        `UPDATE booking_groups
-                         SET booking_status = 'CANCELLED'
-                         WHERE group_id = ?`,
-                        [booking.group_id]
-                    );
-                }
-            }
-
-            await connection.commit();
-
-            res.json({
-                message: "Booking cancelled and inventory released",
-                booking_id: bookingId,
-                note: "This endpoint does not process payment refunds."
-            });
-        } catch (error) {
-            if (connection) await connection.rollback();
-            res.status(500).json({ message: error.message });
-        } finally {
-            if (connection) connection.release();
-        }
-    }
-);
 
 // --------------------------------------------
 // CANCEL ENTIRE OWN BOOKING GROUP

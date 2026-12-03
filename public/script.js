@@ -13,6 +13,7 @@ let seats = [];
 let selectedSeats = [];
 let activeHold = null;
 let holdTimer = null;
+let pendingHoldTotal = 0;
 
 const $ = id => document.getElementById(id);
 
@@ -161,9 +162,9 @@ function createAccountUI() {
         );
     }
 
-    // Old payment modal is not used by the current confirmation flow.
-    if ($("paymentModal")) $("paymentModal").style.display = "none";
-    if ($("ticketModal")) $("ticketModal").style.display = "none";
+    // Keep payment and ticket modals hidden until opened.
+    if ($("paymentModal")) $("paymentModal").classList.remove("show");
+    if ($("ticketModal")) $("ticketModal").classList.remove("show");
 }
 
 function renderAccount() {
@@ -536,6 +537,9 @@ async function bookSeat() {
         );
 
         activeHold = result;
+        pendingHoldTotal = selectedSeats.reduce(
+            (sum, seat) => sum + Number(seat.price || 0), 0
+        );
         selectedSeats = [];
 
         $("holdPanel").style.display = "block";
@@ -590,17 +594,44 @@ function startCountdown(expiresAt) {
 async function confirmHold() {
     if (!activeHold) return;
 
-    const button = $("confirmHold");
-    button.disabled = true;
+    if (!$("paymentModal")) {
+        alert("Payment window is missing. Please refresh the page.");
+        return;
+    }
+
+    $("paymentAmount").textContent = `₹${Number(pendingHoldTotal).toFixed(2)}`;
+    $("paymentMessage").textContent = "";
+    $("upiId").value = "";
+    $("paymentModal").classList.add("show");
+}
+
+async function processDemoPayment() {
+    if (!activeHold) {
+        $("paymentMessage").textContent = "Your seat hold is no longer active.";
+        return;
+    }
+
+    const upiId = $("upiId").value.trim();
+    const upiPattern = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+
+    if (!upiPattern.test(upiId)) {
+        $("paymentMessage").textContent = "Enter a valid demo UPI ID, for example name@okaxis.";
+        $("paymentMessage").style.color = "#c62828";
+        return;
+    }
+
+    const payButton = $("payNowButton");
+    const confirmButton = $("confirmHold");
+    payButton.disabled = true;
+    confirmButton.disabled = true;
+    $("paymentMessage").textContent = "Processing demo payment...";
+    $("paymentMessage").style.color = "#2057bd";
 
     const storageKey = `snova_idem_${activeHold.hold_id}`;
-
     let idempotencyKey = sessionStorage.getItem(storageKey);
 
     if (!idempotencyKey) {
-        idempotencyKey =
-            `SNOVA-${activeHold.hold_id}-${crypto.randomUUID()}`;
-
+        idempotencyKey = `SNOVA-${activeHold.hold_id}-${crypto.randomUUID()}`;
         sessionStorage.setItem(storageKey, idempotencyKey);
     }
 
@@ -609,42 +640,36 @@ async function confirmHold() {
             `/api/holds/${activeHold.hold_id}/confirm`,
             {
                 method: "POST",
-                headers: {
-                    "Idempotency-Key": idempotencyKey
-                },
-                body: JSON.stringify({})
+                headers: { "Idempotency-Key": idempotencyKey },
+                body: JSON.stringify({ upi_id: upiId })
             }
         );
 
         alert(
-            `Booking confirmed!\nBooking group: ${result.group_id}\nSeats: ${result.seat_numbers.join(", ")}\nTotal: ₹${Number(result.total_amount).toFixed(2)}`
+            `Demo payment successful!\\nBooking group: ${result.group_id}\\nSeats: ${result.seat_numbers.join(", ")}\\nTotal: ₹${Number(result.total_amount).toFixed(2)}\\nTransaction: ${result.transaction_ref || "-"}`
         );
 
         sessionStorage.removeItem(storageKey);
-
+        $("paymentModal").classList.remove("show");
         activeHold = null;
+        pendingHoldTotal = 0;
         if (holdTimer) clearInterval(holdTimer);
-
         $("holdPanel").style.display = "none";
 
         await loadEventSeats();
         await loadEvents();
         await loadMyBookings();
         await loadBookingHistory();
-
         updateSelectionSummary();
 
     } catch (error) {
-        alert(error.message);
-
+        $("paymentMessage").textContent = error.message;
+        $("paymentMessage").style.color = "#c62828";
     } finally {
-        button.disabled = false;
+        payButton.disabled = false;
+        confirmButton.disabled = false;
     }
 }
-
-// --------------------------------------------
-// CANCEL HOLD
-// --------------------------------------------
 
 async function cancelHold() {
     if (!activeHold) return;
@@ -887,9 +912,9 @@ async function loadBookingHistory() {
                 currentUser?.name || "-",
                 booking.seat_number || "-",
                 `₹${Number(booking.price || 0).toFixed(2)}`,
-                "Not processed",
+                booking.payment_status || "Not processed",
                 booking.booking_status || "-",
-                "-",
+                booking.transaction_ref || "-",
                 booking.booking_time
                     ? new Date(booking.booking_time).toLocaleString()
                     : "-",
@@ -966,6 +991,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderAccount();
 
     $("bookButton").addEventListener("click", bookSeat);
+
+    if ($("payNowButton")) {
+        $("payNowButton").addEventListener("click", processDemoPayment);
+    }
+    if ($("closePaymentModal")) {
+        $("closePaymentModal").addEventListener("click", () => {
+            $("paymentModal").classList.remove("show");
+        });
+    }
+    if ($("paymentModal")) {
+        $("paymentModal").addEventListener("click", event => {
+            if (event.target === $("paymentModal")) {
+                $("paymentModal").classList.remove("show");
+            }
+        });
+    }
 
     if (token && currentUser) {
         try {
